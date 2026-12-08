@@ -82,6 +82,7 @@ D3 (GPIO4) ──[100Ω]── gate ; 10 kΩ gate → GND ; source → GND
    - `pixmob_api_key`: generate it with `openssl rand -base64 32`
    - `wifi_ssid`
    - `wifi_password`
+   - `pixmob_ap_password`: password of the device's own hotspot (8 characters or more)
 3. Choose Install. The first flash goes over USB, later ones over the air.
 4. Home Assistant discovers the "PixMob" device.
 
@@ -96,13 +97,34 @@ To freeze a known-good version, tag it (`git tag v1.0.0 && git push --tags`) and
 
 ## Web page
 
-The device serves its own control page, with no need for Home Assistant: open `http://pixmob-ir.local` (or the device's IP address) in a browser on the same network. It has three sections:
+The device serves its own control page, with no need for Home Assistant: open `http://pixmob-ir.local` (or the device's IP address) in a browser on the same network. Away from home, it is reachable on the device's own hotspot (see below). It has three sections:
 
 - **Zones**: each zone light, with on/off, brightness, colour picker and effect list.
 - **Vitesse des effets** (effect speed): one slider per zone.
 - **Programmation des bracelets** (wristband programming): group to program, the programming, scan, firmware test, factory groups and all-off buttons, and the status line.
 
 The page has no password by default. To add one, uncomment the `web_server:` block at the end of `example-device.yaml` and add `web_password` to `secrets.yaml`.
+
+## Away from home (stand-alone)
+
+The device works without Home Assistant and without the home network:
+
+1. Plug the XIAO into any USB power source (charger or power bank).
+2. If the home Wi-Fi is out of reach, it opens its own Wi-Fi network **PixMob** about 15 s later (password: `pixmob_ap_password`).
+3. Join it from a phone or laptop: the control page opens by itself. Otherwise, browse to `http://192.168.4.1`.
+
+What makes this work:
+
+- `web_server: local: true` embeds the page in the firmware, so it displays with no internet access. Without it, the page loads its script from the internet and stays blank offline.
+- `api: reboot_timeout: 0s` and `wifi: reboot_timeout: 0s`: by default ESPHome reboots after 15 min without Home Assistant or without home Wi-Fi, which would stop the effects.
+- On the hotspot, the device keeps trying the home network in the background, and reconnects to it by itself once back home.
+
+Tips:
+
+- If the phone warns that the network has no internet, choose to stay connected. If the page will not load, turn mobile data off for a moment.
+- Prefer `http://192.168.4.1`: the `pixmob-ir.local` name does not always resolve on the hotspot.
+- Some power banks switch off when the current draw is low; if the XIAO cuts out, use one with a low-current or "always on" mode.
+- Effect speeds and the group to program are saved; lights start off at each power-up.
 
 ## Usage
 

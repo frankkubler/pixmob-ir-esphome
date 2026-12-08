@@ -4,6 +4,8 @@
 pixmob_ir:
 
 api:
+  # Ne pas redémarrer quand Home Assistant est absent (utilisation hors de chez soi).
+  reboot_timeout: 0s
   # Actions appelables depuis Home Assistant : esphome.pixmob_ir_flash, esphome.pixmob_ir_programmer_groupe
   actions:
     - action: flash
@@ -24,9 +26,12 @@ api:
       then:
         - lambda: pixmob::program_group(groupe);
 
-# Page web intégrée : http://<nom-de-l-appareil>.local (ou son adresse IP)
+# Page web intégrée : http://<nom-de-l-appareil>.local (ou son adresse IP),
+# ou http://192.168.4.1 sur le point d'accès de secours (mode autonome).
+# local: true embarque l'interface dans le firmware : elle s'affiche sans accès à Internet.
 web_server:
   version: 3
+  local: true
   sorting_groups:
     - id: grp_zones
       name: Zones

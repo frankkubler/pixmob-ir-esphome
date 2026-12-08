@@ -80,6 +80,7 @@ condensateur 470–1000 µF entre 5V et GND (près des LED)
    - `pixmob_api_key` : générée avec `openssl rand -base64 32`
    - `wifi_ssid`
    - `wifi_password`
+   - `pixmob_ap_password` : mot de passe du point d'accès de l'appareil (8 caractères ou plus)
 3. Choisis Install. Le premier flash se fait en USB, les suivants en OTA.
 4. Home Assistant détecte l'appareil « PixMob ».
 
@@ -94,13 +95,34 @@ Pour figer une version qui marche, pose un tag (`git tag v1.0.0 && git push --ta
 
 ## Page web
 
-L'appareil sert sa propre page de pilotage, sans passer par Home Assistant : ouvre `http://pixmob-ir.local` (ou l'adresse IP de l'appareil) dans un navigateur sur le même réseau. Elle a trois parties :
+L'appareil sert sa propre page de pilotage, sans passer par Home Assistant : ouvre `http://pixmob-ir.local` (ou l'adresse IP de l'appareil) dans un navigateur sur le même réseau. Hors de chez toi, elle est accessible sur le point d'accès de l'appareil (voir plus bas). Elle a trois parties :
 
 - **Zones** : chaque lumière de zone, avec marche/arrêt, luminosité, sélecteur de couleur et liste d'effets.
 - **Vitesse des effets** : un curseur par zone.
 - **Programmation des bracelets** : groupe à programmer, boutons de programmation, de scan, de test du firmware, des groupes d'usine et d'extinction, et la ligne de statut.
 
 La page n'a pas de mot de passe par défaut. Pour en mettre un, décommente le bloc `web_server:` à la fin de `example-device.yaml` et ajoute `web_password` dans `secrets.yaml`.
+
+## Hors de chez soi (mode autonome)
+
+L'appareil fonctionne sans Home Assistant et sans le réseau de la maison :
+
+1. Branche le XIAO sur n'importe quelle source USB (chargeur ou batterie externe).
+2. Si le Wi-Fi de la maison est hors de portée, il ouvre son propre réseau Wi-Fi **PixMob** environ 15 s plus tard (mot de passe : `pixmob_ap_password`).
+3. Rejoins-le depuis un téléphone ou un portable : la page de pilotage s'ouvre d'elle-même. Sinon, va sur `http://192.168.4.1`.
+
+Ce qui rend cela possible :
+
+- `web_server: local: true` embarque la page dans le firmware : elle s'affiche sans accès à Internet. Sans cette option, la page charge son script depuis Internet et reste blanche hors ligne.
+- `api: reboot_timeout: 0s` et `wifi: reboot_timeout: 0s` : par défaut, ESPHome redémarre au bout de 15 min sans Home Assistant ou sans Wi-Fi de la maison, ce qui couperait les effets.
+- Sur son point d'accès, l'appareil continue de chercher le réseau de la maison en arrière-plan, et s'y reconnecte tout seul au retour.
+
+Conseils :
+
+- Si le téléphone signale que le réseau n'a pas d'accès à Internet, choisis de rester connecté. Si la page ne se charge pas, coupe un instant les données mobiles.
+- Préfère `http://192.168.4.1` : le nom `pixmob-ir.local` ne se résout pas toujours sur le point d'accès.
+- Certaines batteries externes se coupent quand le courant consommé est faible ; si le XIAO s'éteint, prends-en une avec un mode « faible courant » ou « toujours allumé ».
+- Les vitesses des effets et le groupe à programmer sont mémorisés ; les lumières démarrent éteintes à chaque mise sous tension.
 
 ## Utilisation
 

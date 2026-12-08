@@ -28,6 +28,17 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  # EN: never reboot for lack of home Wi-Fi (needed away from home).
+  # FR : ne jamais redémarrer faute de Wi-Fi de la maison (nécessaire hors de chez soi).
+  reboot_timeout: 0s
+  # EN: own hotspot when the home Wi-Fi is out of reach: join "PixMob", the control page opens
+  #     by itself (or browse to http://192.168.4.1).
+  # FR : point d'accès propre quand le Wi-Fi de la maison est hors de portée : rejoins « PixMob »,
+  #      la page de pilotage s'ouvre d'elle-même (ou va sur http://192.168.4.1).
+  ap:
+    ssid: PixMob
+    password: !secret pixmob_ap_password
+    ap_timeout: 15s
 
 # EN: refresh: always = fetch the latest commit of main at every install (a git push is picked up at once).
 #     To freeze a known-good version, replace main with a tag (e.g. v1.0.0) in both places.
