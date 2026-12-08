@@ -1,6 +1,8 @@
-# Third-party notices
+# Third-party notices / Mentions de tiers
 
-`components/pixmob_ir/pixmob_protocol.h` reproduit la table d'encodage 6b→8b, le calcul du checksum et le format des commandes documentés par PixMob_IR (https://github.com/jamesw343/PixMob_IR), publié sous licence MIT :
+**EN** — `components/pixmob_ir/pixmob_protocol.h` reproduces the 6b→8b encoding table, the checksum computation and the command format documented by PixMob_IR (https://github.com/jamesw343/PixMob_IR), released under the MIT License below.
+
+**FR** — `components/pixmob_ir/pixmob_protocol.h` reprend la table d'encodage 6b→8b, le calcul du checksum et le format des commandes documentés par PixMob_IR (https://github.com/jamesw343/PixMob_IR), publié sous la licence MIT ci-dessous.
 
 ```
 MIT License

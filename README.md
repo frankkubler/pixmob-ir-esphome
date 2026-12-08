@@ -1,110 +1,117 @@
 # PixMob IR → ESPHome / Home Assistant
 
-Pilote les bracelets PixMob infrarouges (X2 Gen 3 = carte PALM v2.6r1, firmware 0x08) depuis Home Assistant, et leur attribue un ID de groupe comme le fait PixMob avant un concert.
+**English** · [Français](README.fr.md)
 
-Protocole : [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR), extrait du firmware. L'encodeur C++ a été vérifié bit à bit contre leur implémentation Python de référence.
+Controls infrared PixMob wristbands (X2 Gen 3 = PALM v2.6r1 board, firmware 0x08) from Home Assistant, and assigns them a group ID the way PixMob does before a concert.
 
-## Contenu du dépôt
+Protocol: [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR), extracted from the firmware. The C++ encoder was checked bit for bit against their Python reference implementation.
 
-| Fichier | Rôle |
+## Repository contents
+
+| File | Purpose |
 | --- | --- |
-| `components/pixmob_ir/` | Composant ESPHome externe : encodeur IR (`pixmob_protocol.h`) et file d'émission, zones, programmation (`pixmob_ir.h`) |
-| `pixmob.yaml` | Paquet ESPHome : émetteur, lumières par zone, boutons, scripts, actions Home Assistant |
-| `pixmob_zone.yaml` | Modèle d'une zone (une lumière RGB par groupe) |
-| `example-device.yaml` | Configuration de l'appareil à coller dans ESPHome Builder |
+| `README.md`, `README.fr.md` | Documentation in English and French |
+| `components/pixmob_ir/` | External ESPHome component: IR encoder (`pixmob_protocol.h`) and transmit queue, zones, group programming (`pixmob_ir.h`) |
+| `pixmob.yaml` | ESPHome package: transmitter, per-zone lights, buttons, scripts, Home Assistant actions |
+| `pixmob_zone.yaml` | Template for one zone (one RGB light per group) |
+| `example-device.yaml` | Device configuration to paste into ESPHome Builder |
 
-ESPHome récupère le composant et le paquet directement depuis GitHub : rien à copier à la main dans `/config/esphome/`.
+ESPHome fetches the component and the package straight from GitHub: nothing to copy by hand into `/config/esphome/`.
 
-## Matériel
+The entities, buttons and action parameters keep their French names in Home Assistant; this document gives the English meaning next to each one.
 
-**Configuration par défaut — Seeed XIAO ESP32-S3 + émetteur Adafruit 5639 (sans soudure)**
+## Hardware
 
-- Seeed XIAO ESP32-S3, broches soudées
-- Adafruit High Power Infrared LED Emitter (réf. 5639) : deux LED IR, MOSFET intégré
-- un câble STEMMA JST PH 2 mm 3 broches vers prises femelles (réf. 3894)
+**Default setup — Seeed XIAO ESP32-S3 + Adafruit 5639 emitter (no soldering)**
 
-| Fil du câble | Broche du XIAO |
+- Seeed XIAO ESP32-S3 with soldered pin headers
+- Adafruit High Power Infrared LED Emitter (product 5639): two IR LEDs, on-board MOSFET
+- a STEMMA JST PH 2 mm 3-pin to female socket cable (product 3894)
+
+| Cable wire | XIAO pin |
 | --- | --- |
-| rouge (V+) | 5V |
-| noir (GND) | GND |
-| blanc (In) | D3 (GPIO4) |
+| red (V+) | 5V |
+| black (GND) | GND |
+| white (In) | D3 (GPIO4) |
 
-Le fil In n'arrive que sur la grille du MOSFET (AO3406), sa résistance de rappel vers la masse et la LED témoin : alimenter V+ en 5 V double la puissance IR sans exposer la broche 3,3 V de l'ESP32-S3. Le XIAO doit être alimenté en USB-C. Évite D2 (GPIO3), une broche de démarrage de l'ESP32-S3.
+The In wire only reaches the MOSFET gate (AO3406), its pull-down resistor to ground and the indicator LED: powering V+ from 5 V doubles the IR output without exposing the ESP32-S3's 3.3 V pin. Power the XIAO through USB-C. Avoid D2 (GPIO3), an ESP32-S3 strapping pin.
 
-Vise le plafond : il renvoie l'IR dans toute la pièce, comme les projecteurs PixMob qui arrosent la salle d'en haut.
+Aim at the ceiling: it bounces the IR around the whole room, the way PixMob's fixtures flood the venue from above.
 
-**Variante à souder — 4 LED IR et un MOSFET**
+**Soldered alternative — 4 IR LEDs and a MOSFET**
 
 ```
-5V du XIAO ─┬─[22Ω]─▶|─┐
-            ├─[22Ω]─▶|─┤  4 × LED IR 940 nm (TSAL6400), anode côté résistance
-            ├─[22Ω]─▶|─┤
-            └─[22Ω]─▶|─┴── drain MOSFET (AO3400 ou IRLZ44N)
-D3 (GPIO4) ──[100Ω]── grille ; 10 kΩ grille → GND ; source → GND
-condensateur 470–1000 µF entre 5V et GND (près des LED)
+XIAO 5V ───┬─[22Ω]─▶|─┐
+           ├─[22Ω]─▶|─┤  4 × 940 nm IR LED (TSAL6400), anode on the resistor side
+           ├─[22Ω]─▶|─┤
+           └─[22Ω]─▶|─┴── MOSFET drain (AO3400 or IRLZ44N)
+D3 (GPIO4) ──[100Ω]── gate ; 10 kΩ gate → GND ; source → GND
+470–1000 µF capacitor between 5V and GND (close to the LEDs)
 ```
 
-**Autres cartes** (à régler dans `example-device.yaml`)
+**Other boards** (set in `example-device.yaml`)
 
-| Carte | `board` | `ir_pin` |
+| Board | `board` | `ir_pin` |
 | --- | --- | --- |
-| ESP32 générique | `esp32dev` | `GPIO4` |
+| Generic ESP32 | `esp32dev` | `GPIO4` |
 | Seeed XIAO Smart IR Mate | `seeed_xiao_esp32c3` | `GPIO3` |
-| Atom Lite, LED intégrée (courte portée) | `m5stack-atom` | `GPIO12` |
+| Atom Lite, built-in LED (short range) | `m5stack-atom` | `GPIO12` |
 
-Pour vérifier que la LED émet, regarde-la avec la caméra frontale d'un téléphone : on voit en général un scintillement violet.
+To check that the LED is transmitting, look at it through a phone's front camera: it usually shows a purple flicker.
 
 ## Installation
 
-1. Dans ESPHome Builder, crée un appareil et remplace son YAML par `example-device.yaml`, en mettant ton compte GitHub à la place de `TON_COMPTE` (deux endroits).
-2. Ajoute dans `secrets.yaml` :
-   - `pixmob_api_key` : générée avec `openssl rand -base64 32`
+1. In ESPHome Builder, create a device and replace its YAML with `example-device.yaml`, putting your GitHub account in place of `TON_COMPTE` (two places).
+2. Add to `secrets.yaml`:
+   - `pixmob_api_key`: generate it with `openssl rand -base64 32`
    - `wifi_ssid`
    - `wifi_password`
-3. Choisis Install. Le premier flash se fait en USB, les suivants en OTA.
-4. Home Assistant détecte l'appareil « PixMob ».
+3. Choose Install. The first flash goes over USB, later ones over the air.
+4. Home Assistant discovers the "PixMob" device.
 
-Le dépôt doit être public pour qu'ESPHome le récupère sans identifiants. ESPHome revérifie le composant une fois par jour (`refresh: 1d`) ; pour forcer une mise à jour après un `git push`, utilise *Clean Build Files* avant Install.
+The repository must be public for ESPHome to fetch it without credentials. ESPHome re-checks the component once a day (`refresh: 1d`); to force an update after a `git push`, run *Clean Build Files* before Install.
 
-## Utilisation
+## Usage
 
-**1. Trouver le groupe actuel (celui laissé par la tournée de Muse)**
+**1. Find the current group (the one assigned at the concert)**
 
-Appuie sur *Trouver le groupe actuel* et regarde le bracelet. L'appareil envoie un flash cyan à chaque groupe de 1 à 31, toutes les 1,5 s, et le capteur *Statut* affiche le numéro en cours. Le groupe du bracelet est celui pendant lequel il flashe.
+Press *Trouver le groupe actuel* (find current group) and watch the wristband. The device sends a cyan flash to each group from 1 to 31, every 1.5 s, and the *Statut* (status) sensor shows the group being tested. The wristband's group is the one during which it flashes.
 
-**2. Programmer un groupe**
+**2. Program a group**
 
-Règle *Groupe à programmer* (1 à 31), puis appuie sur *Programmer le groupe*. Le bracelet doit flasher vert (accusé de réception), puis bleu (test adressé au nouveau groupe).
+Set *Groupe à programmer* (group to program, 1 to 31), then press *Programmer le groupe* (program group). The wristband should flash green (acknowledgement), then blue (test addressed to the new group).
 
-⚠️ L'IR touche **tous les bracelets à portée**. Pour donner des groupes différents, programme-les un par un. Garde les autres hors du faisceau, par exemple dans une boîte fermée.
+⚠️ IR reaches **every wristband in range**. To give them different groups, program them one at a time. Keep the others out of the beam, for example in a closed box.
 
-Côté technique : l'ID est écrit dans l'emplacement 0 de l'EEPROM, puis cet emplacement est sélectionné. Le bracelet possède 8 emplacements d'ID. Le groupe 0 est universel : chaque bracelet y appartient toujours. *Groupes d'usine* remet les 8 emplacements à 1.
+Under the hood: the ID is written to EEPROM slot 0, then that slot is selected. The wristband has 8 ID slots. Group 0 is universal: every wristband always belongs to it. *Groupes d'usine* (factory groups) sets all 8 slots back to 1.
 
 **3. Zones**
 
-Chaque zone apparaît comme une lumière RGB dans Home Assistant :
+Each zone shows up as an RGB light in Home Assistant:
 
-| Lumière | Groupe visé |
+| Light | Target group |
 | --- | --- |
-| *Tous les bracelets* | 0 (tous) |
+| *Tous les bracelets* (all wristbands) | 0 (all) |
 | *Groupe 1* | 1 |
 | *Groupe 2* | 2 |
 | *Groupe 3* | 3 |
 
-La couleur reste allumée : l'appareil la renvoie toutes les 20 s, car un bracelet s'endort après environ 60 s sans commande. Pour ajouter une zone, copie un bloc de `packages:` dans `pixmob.yaml`.
+The colour stays on: the device resends it every 20 s, because a wristband goes to sleep after about 60 s without a command. To add a zone, copy one of the `packages:` blocks in `pixmob.yaml`.
 
-**4. Effets depuis Home Assistant**
+**4. Effects from Home Assistant**
 
-L'action `esphome.pixmob_ir_flash` accepte :
+The `esphome.pixmob_ir_flash` action takes:
 
-| Paramètre | Valeur |
+| Parameter | Value |
 | --- | --- |
-| `groupe` | 0 à 31 (0 = tous) |
-| `rouge`, `vert`, `bleu` | 0 à 255 |
-| `attaque_ms`, `maintien_ms`, `relache_ms` | en ms ; `relache_ms: 0` laisse la couleur allumée |
-| `chance_pct` | 10 = seulement ~10 % des bracelets réagissent (scintillement) |
+| `groupe` (group) | 0 to 31 (0 = all) |
+| `rouge`, `vert`, `bleu` (red, green, blue) | 0 to 255 |
+| `attaque_ms`, `maintien_ms`, `relache_ms` (attack, sustain, release) | in ms; `relache_ms: 0` leaves the colour on |
+| `chance_pct` (probability) | 10 = only ~10 % of wristbands react (sparkle) |
 
-Exemple de vague qui parcourt les groupes 1, 2 et 3 :
+`esphome.pixmob_ir_programmer_groupe` (program group) takes `groupe` (1 to 31).
+
+Example of a wave running across groups 1, 2 and 3:
 
 ```yaml
 script:
@@ -126,26 +133,26 @@ script:
             - delay: { milliseconds: 250 }
 ```
 
-## Dépannage
+## Troubleshooting
 
-**Le bracelet ne réagit à rien.**
+**The wristband does not react at all.**
 
-- Vérifie les piles (2 × CR2032).
-- Vérifie que la LED IR émet (caméra du téléphone ; la LED témoin rouge de la carte Adafruit clignote aussi) et qu'elle vise bien le bracelet.
+- Check the batteries (2 × CR2032).
+- Check that the IR LED is transmitting (phone camera; the red indicator LED on the Adafruit board also blinks) and that it is aimed at the wristband.
 
-**Je veux connaître la version du firmware.**
+**I want to know the firmware version.**
 
-Utilise *Tester le firmware* : le bracelet flashe magenta quand *Statut* affiche sa version. On attend 0x08 sur un X2 Gen 3.
+Use *Tester le firmware* (test firmware): the wristband flashes magenta when *Statut* shows its version. Expect 0x08 on an X2 Gen 3.
 
-**Le bracelet réagit mal en général.**
+**The wristband responds poorly in general.**
 
-Passe la durée d'un créneau de 694 à 700 µs : ligne `#define PIXMOB_BIT_US` dans `components/pixmob_ir/pixmob_protocol.h`.
+Change the bit slot from 694 to 700 µs: the `#define PIXMOB_BIT_US` line in `components/pixmob_ir/pixmob_protocol.h`.
 
-**Le bracelet a pris un mauvais groupe.**
+**The wristband took the wrong group.**
 
-Utilise *Groupes d'usine*. Si cela ne suffit pas, appuie sur *Tout éteindre*.
+Use *Groupes d'usine* (factory groups). If that is not enough, press *Tout éteindre* (all off).
 
-## Crédits
+## Credits
 
-- Protocole, table d'encodage et commandes de groupe : [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR) (MIT, voir `THIRD_PARTY_NOTICES.md`).
-- Premières captures et durées des créneaux : [danielweidman/pixmob-ir-reverse-engineering](https://github.com/danielweidman/pixmob-ir-reverse-engineering) (MIT).
+- Protocol, encoding table and group commands: [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR) (MIT, see `THIRD_PARTY_NOTICES.md`).
+- First captures and bit timings: [danielweidman/pixmob-ir-reverse-engineering](https://github.com/danielweidman/pixmob-ir-reverse-engineering) (MIT).

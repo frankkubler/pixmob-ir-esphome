@@ -1,17 +1,19 @@
-# Configuration de l'appareil, à coller dans ESPHome Builder (Home Assistant).
-# Remplacer TON_COMPTE par ton nom d'utilisateur GitHub.
+# EN: device configuration to paste into ESPHome Builder (Home Assistant).
+#     Replace TON_COMPTE with your GitHub username (two places).
+# FR : configuration de l'appareil, à coller dans ESPHome Builder (Home Assistant).
+#      Remplacer TON_COMPTE par ton nom d'utilisateur GitHub (deux endroits).
 
 substitutions:
   name: pixmob-ir
   friendly_name: PixMob
-  ir_pin: GPIO4                 # XIAO ESP32-S3 : broche D3
+  ir_pin: GPIO4                 # XIAO ESP32-S3: D3
 
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
 
 esp32:
-  board: seeed_xiao_esp32s3     # ESP32 générique : esp32dev — XIAO Smart IR Mate : seeed_xiao_esp32c3 + ir_pin GPIO3
+  board: seeed_xiao_esp32s3     # generic ESP32 / ESP32 générique: esp32dev — XIAO Smart IR Mate: seeed_xiao_esp32c3 + ir_pin GPIO3
 
 logger:
   level: INFO
