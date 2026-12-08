@@ -1,0 +1,32 @@
+# Une zone = une lumière RGB dans Home Assistant, adressée à un ID de groupe PixMob.
+# Variables : zid (identifiant), zname (nom affiché), zgroup (0 = tous, 1..31 = groupe)
+output:
+  - platform: template
+    id: ${zid}_r
+    type: float
+    write_action:
+      - lambda: (void) state;
+  - platform: template
+    id: ${zid}_g
+    type: float
+    write_action:
+      - lambda: (void) state;
+  - platform: template
+    id: ${zid}_b
+    type: float
+    write_action:
+      - lambda: (void) state;
+
+light:
+  - platform: rgb
+    id: ${zid}
+    name: ${zname}
+    icon: mdi:watch-variant
+    red: ${zid}_r
+    green: ${zid}_g
+    blue: ${zid}_b
+    gamma_correct: 1.0
+    default_transition_length: 0s
+    restore_mode: ALWAYS_OFF
+    on_state:
+      - lambda: pixmob::zones().update(${zgroup}, id(${zid}));

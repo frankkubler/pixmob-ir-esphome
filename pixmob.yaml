@@ -1,0 +1,161 @@
+# Paquet PixMob : à inclure depuis la configuration de l'appareil (voir example-device.yaml).
+# Attend la substitution ir_pin. Ne contient ni Wi-Fi ni secret.
+
+pixmob_ir:
+
+api:
+  # Actions appelables depuis Home Assistant : esphome.pixmob_ir_flash, esphome.pixmob_ir_programmer_groupe
+  actions:
+    - action: flash
+      variables:
+        groupe: int          # 0 = tous, 1..31
+        rouge: int           # 0..255
+        vert: int
+        bleu: int
+        attaque_ms: int      # arrondi à 0/32/96/192/480/960/2400/3840 ms
+        maintien_ms: int
+        relache_ms: int      # 0 = la couleur reste allumée
+        chance_pct: int      # 100 = tous les bracelets, 10 = scintillement
+      then:
+        - lambda: pixmob::flash(groupe, rouge, vert, bleu, attaque_ms, maintien_ms, relache_ms, chance_pct);
+    - action: programmer_groupe
+      variables:
+        groupe: int          # 1..31
+      then:
+        - lambda: pixmob::program_group(groupe);
+
+remote_transmitter:
+  id: ir_tx
+  pin: ${ir_pin}
+  carrier_duty_percent: 50%
+  non_blocking: true
+
+# Une lumière RGB par groupe. Copier un bloc pour ajouter une zone (zgroup de 1 à 31).
+packages:
+  zone_tous: !include
+    file: pixmob_zone.yaml
+    vars:
+      zid: zone_tous
+      zname: "Tous les bracelets"
+      zgroup: "0"
+  zone_1: !include
+    file: pixmob_zone.yaml
+    vars:
+      zid: zone_1
+      zname: "Groupe 1"
+      zgroup: "1"
+  zone_2: !include
+    file: pixmob_zone.yaml
+    vars:
+      zid: zone_2
+      zname: "Groupe 2"
+      zgroup: "2"
+  zone_3: !include
+    file: pixmob_zone.yaml
+    vars:
+      zid: zone_3
+      zname: "Groupe 3"
+      zgroup: "3"
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: pixmob::sender().loop(id(ir_tx));
+  - interval: 20s           # les bracelets s'endorment après ~60 s sans commande
+    then:
+      - lambda: pixmob::zones().keepalive();
+
+text_sensor:
+  - platform: template
+    id: statut
+    name: "Statut"
+    icon: mdi:information-outline
+    update_interval: never
+
+number:
+  - platform: template
+    id: groupe_cible
+    name: "Groupe à programmer"
+    icon: mdi:numeric
+    min_value: 1
+    max_value: 31
+    step: 1
+    initial_value: 1
+    optimistic: true
+    restore_value: true
+    mode: box
+
+button:
+  - platform: template
+    name: "Programmer le groupe"
+    icon: mdi:pencil
+    on_press:
+      - lambda: |-
+          const int g = (int) id(groupe_cible).state;
+          if (pixmob::program_group(g))
+            id(statut).publish_state("Groupe " + std::to_string(g) + " programmé : vert puis bleu = OK");
+  - platform: template
+    name: "Trouver le groupe actuel"
+    icon: mdi:magnify
+    on_press:
+      - script.execute: scan_groupes
+  - platform: template
+    name: "Tester le firmware"
+    icon: mdi:chip
+    on_press:
+      - script.execute: scan_firmware
+  - platform: template
+    name: "Groupes d'usine"
+    icon: mdi:restore
+    on_press:
+      - lambda: |-
+          pixmob::factory_groups();
+          id(statut).publish_state("Groupes remis à 1 (usine)");
+  - platform: template
+    name: "Tout éteindre"
+    icon: mdi:power
+    on_press:
+      - script.stop: scan_groupes
+      - script.stop: scan_firmware
+      - lambda: |-
+          pixmob::all_off();
+          id(statut).publish_state("Éteint");
+
+script:
+  - id: scan_groupes
+    mode: single
+    then:
+      - lambda: |-
+          pixmob::all_off();
+          id(statut).publish_state("Scan dans 2 s : regarde le bracelet");
+      - delay: 2s
+      - repeat:
+          count: 31
+          then:
+            - lambda: |-
+                const int g = iteration + 1;
+                pixmob::scan_step(g);
+                ESP_LOGI("pixmob", "Scan : groupe %d", g);
+                id(statut).publish_state("Scan : groupe " + std::to_string(g));
+            - delay: 1500ms
+      - lambda: id(statut).publish_state("Scan terminé");
+
+  - id: scan_firmware
+    mode: single
+    then:
+      - lambda: |-
+          pixmob::all_off();
+          id(statut).publish_state("Test firmware dans 2 s");
+      - delay: 2s
+      - repeat:
+          count: 15
+          then:
+            - lambda: |-
+                const int v = iteration + 1;
+                pixmob::firmware_step(v);
+                ESP_LOGI("pixmob", "Test firmware 0x%02X", v);
+                char buf[32];
+                snprintf(buf, sizeof(buf), "Firmware 0x%02X ?", v);
+                id(statut).publish_state(buf);
+            - delay: 1500ms
+      - lambda: id(statut).publish_state("Test firmware terminé");
