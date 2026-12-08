@@ -12,8 +12,8 @@ Protocol: [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR), extract
 | --- | --- |
 | `README.md`, `README.fr.md` | Documentation in English and French |
 | `components/pixmob_ir/` | External ESPHome component: IR encoder (`pixmob_protocol.h`) and transmit queue, zones, group programming (`pixmob_ir.h`) |
-| `pixmob.yaml` | ESPHome package: transmitter, per-zone lights, buttons, scripts, Home Assistant actions |
-| `pixmob_zone.yaml` | Template for one zone (one RGB light per group) |
+| `pixmob.yaml` | ESPHome package: transmitter, built-in web page, per-zone lights, buttons, scripts, Home Assistant actions |
+| `pixmob_zone.yaml` | Template for one zone: one RGB light per group, its effects and its speed setting |
 | `example-device.yaml` | Device configuration to paste into ESPHome Builder |
 
 ESPHome fetches the component and the package straight from GitHub: nothing to copy by hand into `/config/esphome/`.
@@ -87,6 +87,16 @@ D3 (GPIO4) ──[100Ω]── gate ; 10 kΩ gate → GND ; source → GND
 
 The repository must be public for ESPHome to fetch it without credentials. ESPHome re-checks the component once a day (`refresh: 1d`); to force an update after a `git push`, run *Clean Build Files* before Install.
 
+## Web page
+
+The device serves its own control page, with no need for Home Assistant: open `http://pixmob-ir.local` (or the device's IP address) in a browser on the same network. It has three sections:
+
+- **Zones**: each zone light, with on/off, brightness, colour picker and effect list.
+- **Vitesse des effets** (effect speed): one slider per zone.
+- **Programmation des bracelets** (wristband programming): group to program, the programming, scan, firmware test, factory groups and all-off buttons, and the status line.
+
+The page has no password by default. To add one, uncomment the `web_server:` block at the end of `example-device.yaml` and add `web_password` to `secrets.yaml`.
+
 ## Usage
 
 **1. Find the current group (the one assigned at the concert)**
@@ -148,6 +158,32 @@ script:
                 chance_pct: 100
             - delay: { milliseconds: 250 }
 ```
+
+
+**5. Blinking and colour rotation**
+
+Each zone light offers three effects, from the web page or Home Assistant:
+
+| Effect | What the wristbands do |
+| --- | --- |
+| *Clignotement* (blink) | Blink in the light's colour |
+| *Clignotement multicolore* (multicolour blink) | Blink, changing colour each time: red, orange, yellow, green, cyan, blue, purple, magenta |
+| *Arc-en-ciel* (rainbow) | Fade continuously from one hue to the next, without going dark |
+
+The *Vitesse …* slider of the zone sets the period, from 150 to 5000 ms (one blink or one colour change per period). Brightness applies to every effect. Two zones can run different effects at the same time, for example group 1 blinking red fast and group 2 in a slow rainbow.
+
+From a Home Assistant automation:
+
+```yaml
+- action: number.set_value
+  target: { entity_id: number.pixmob_vitesse_groupe_1 }
+  data: { value: 300 }
+- action: light.turn_on
+  target: { entity_id: light.pixmob_groupe_1 }
+  data: { effect: Clignotement multicolore, brightness_pct: 100 }
+```
+
+Each step costs one IR frame (about 70 ms on air), and animated zones share the transmitter. Keep the period above about 150 ms per animated zone: with 3 zones animated at once, aim for 450 ms or more. The wristbands blink themselves from the frame's on/off timings, so a missed frame skips one step without leaving a wristband stuck on.
 
 ## Troubleshooting
 

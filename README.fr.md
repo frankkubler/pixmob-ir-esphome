@@ -12,8 +12,8 @@ Protocole : [jamesw343/PixMob_IR](https://github.com/jamesw343/PixMob_IR), extra
 | --- | --- |
 | `README.md`, `README.fr.md` | Documentation en anglais et en français |
 | `components/pixmob_ir/` | Composant ESPHome externe : encodeur IR (`pixmob_protocol.h`) et file d'émission, zones, programmation (`pixmob_ir.h`) |
-| `pixmob.yaml` | Paquet ESPHome : émetteur, lumières par zone, boutons, scripts, actions Home Assistant |
-| `pixmob_zone.yaml` | Modèle d'une zone (une lumière RGB par groupe) |
+| `pixmob.yaml` | Paquet ESPHome : émetteur, page web intégrée, lumières par zone, boutons, scripts, actions Home Assistant |
+| `pixmob_zone.yaml` | Modèle d'une zone : une lumière RGB par groupe, ses effets et son réglage de vitesse |
 | `example-device.yaml` | Configuration de l'appareil à coller dans ESPHome Builder |
 
 ESPHome récupère le composant et le paquet directement depuis GitHub : rien à copier à la main dans `/config/esphome/`.
@@ -85,6 +85,16 @@ condensateur 470–1000 µF entre 5V et GND (près des LED)
 
 Le dépôt doit être public pour qu'ESPHome le récupère sans identifiants. ESPHome revérifie le composant une fois par jour (`refresh: 1d`) ; pour forcer une mise à jour après un `git push`, utilise *Clean Build Files* avant Install.
 
+## Page web
+
+L'appareil sert sa propre page de pilotage, sans passer par Home Assistant : ouvre `http://pixmob-ir.local` (ou l'adresse IP de l'appareil) dans un navigateur sur le même réseau. Elle a trois parties :
+
+- **Zones** : chaque lumière de zone, avec marche/arrêt, luminosité, sélecteur de couleur et liste d'effets.
+- **Vitesse des effets** : un curseur par zone.
+- **Programmation des bracelets** : groupe à programmer, boutons de programmation, de scan, de test du firmware, des groupes d'usine et d'extinction, et la ligne de statut.
+
+La page n'a pas de mot de passe par défaut. Pour en mettre un, décommente le bloc `web_server:` à la fin de `example-device.yaml` et ajoute `web_password` dans `secrets.yaml`.
+
 ## Utilisation
 
 **1. Trouver le groupe actuel (celui attribué pendant le concert)**
@@ -144,6 +154,32 @@ script:
                 chance_pct: 100
             - delay: { milliseconds: 250 }
 ```
+
+
+**5. Clignotement et rotation de couleurs**
+
+Chaque lumière de zone propose trois effets, depuis la page web ou Home Assistant :
+
+| Effet | Ce que font les bracelets |
+| --- | --- |
+| *Clignotement* | Clignotent dans la couleur de la lumière |
+| *Clignotement multicolore* | Clignotent en changeant de couleur à chaque fois : rouge, orange, jaune, vert, cyan, bleu, violet, magenta |
+| *Arc-en-ciel* | Passent en fondu d'une teinte à la suivante, sans s'éteindre |
+
+Le curseur *Vitesse …* de la zone règle la période, de 150 à 5000 ms (un clignotement ou un changement de couleur par période). La luminosité s'applique à tous les effets. Deux zones peuvent jouer des effets différents en même temps, par exemple le groupe 1 qui clignote vite en rouge et le groupe 2 en arc-en-ciel lent.
+
+Depuis une automatisation Home Assistant :
+
+```yaml
+- action: number.set_value
+  target: { entity_id: number.pixmob_vitesse_groupe_1 }
+  data: { value: 300 }
+- action: light.turn_on
+  target: { entity_id: light.pixmob_groupe_1 }
+  data: { effect: Clignotement multicolore, brightness_pct: 100 }
+```
+
+Chaque pas coûte une trame IR (environ 70 ms d'émission), et les zones animées se partagent l'émetteur. Garde une période d'au moins 150 ms environ par zone animée : avec 3 zones animées en même temps, vise 450 ms ou plus. Les bracelets clignotent d'eux-mêmes à partir des durées contenues dans la trame : une trame perdue saute un pas, sans laisser un bracelet allumé.
 
 ## Dépannage
 

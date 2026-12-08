@@ -93,6 +93,9 @@ inline Sender &sender() {
   return s;
 }
 
+// Une seule trame en attente par groupe : la plus récente remplace l'ancienne.
+inline uint16_t zone_tag(uint8_t group) { return uint16_t(0x100 + (group & 0x1F)); }
+
 // ---- Zones : une lumière Home Assistant par ID de groupe ---------------------------------
 
 class Zones {
@@ -100,7 +103,8 @@ class Zones {
   // Appelé par on_state de chaque lumière : mémorise l'état et l'envoie tout de suite.
   void update(uint8_t group, esphome::light::LightState *light) {
     const auto &v = light->remote_values;
-    Zone z{group, v.is_on(), 0, 0, 0};
+    Zone z{group, v.is_on(), 0, 0, 0, false};
+    z.effect = z.on && light->get_current_effect_index() != 0;
     if (z.on) {
       const float k = v.get_brightness() * v.get_state() * 255.0f;
       z.r = uint8_t(std::lround(v.get_red() * k));
@@ -108,23 +112,36 @@ class Zones {
       z.b = uint8_t(std::lround(v.get_blue() * k));
     }
     this->upsert_(z);
-    ESP_LOGI(TAG, "Groupe %u -> %s rgb(%u,%u,%u)", group, z.on ? "ON" : "OFF", z.r, z.g, z.b);
+    ESP_LOGI(TAG, "Groupe %u -> %s rgb(%u,%u,%u)%s", group, z.on ? "ON" : "OFF", z.r, z.g, z.b,
+             z.effect ? " (effet)" : "");
+    if (z.effect)
+      return;  // l'effet pilote l'affichage
     this->send_(z);
     // « Tous » (groupe 0) écrase les autres zones : on les renvoie par-dessus.
     if (group == 0)
       for (const auto &o : this->zones_)
-        if (o.group != 0 && o.on)
+        if (o.group != 0 && o.on && !o.effect)
           this->send_(o);
   }
 
   // Renvoi périodique (< 60 s) pour empêcher la mise en veille des bracelets allumés.
   void keepalive() {
     for (const auto &z : this->zones_)
-      if (z.group == 0 && z.on)
+      if (z.group == 0 && z.on && !z.effect)
         this->send_(z, 1);
     for (const auto &z : this->zones_)
-      if (z.group != 0 && z.on)
+      if (z.group != 0 && z.on && !z.effect)
         this->send_(z, 1);
+  }
+
+  // Appelé par les effets : la zone ne doit plus recevoir de couleur fixe ni de maintien.
+  void mark_effect(uint8_t group) {
+    for (auto &z : this->zones_)
+      if (z.group == group) {
+        z.effect = true;
+        return;
+      }
+    this->zones_.push_back(Zone{group, true, 0, 0, 0, true});
   }
 
   void forget_all() {
@@ -137,6 +154,7 @@ class Zones {
     uint8_t group;
     bool on;
     uint8_t r, g, b;
+    bool effect;
   };
 
   void upsert_(const Zone &z) {
@@ -151,7 +169,7 @@ class Zones {
   // release = 0 : la couleur reste affichée comme couleur de fond (noir = éteint).
   void send_(const Zone &z, uint8_t times = 2) {
     sender().push(single_color_ext(z.on ? z.r : 0, z.on ? z.g : 0, z.on ? z.b : 0, T96, T32, T0, 0, z.group),
-                  times, uint16_t(0x100 + z.group));
+                  times, zone_tag(z.group));
   }
 
   std::vector<Zone> zones_;
@@ -160,6 +178,85 @@ class Zones {
 inline Zones &zones() {
   static Zones z;
   return z;
+}
+
+// ---- Effets de lumière : clignotement, rotation de couleurs -------------------------------
+
+class Effects {
+ public:
+  enum Kind : uint8_t { BLINK = 0, BLINK_COLORS, RAINBOW };
+
+  // Appelé toutes les 20 ms par un effet « lambda » ESPHome ; émet une trame par période.
+  void step(Kind kind, uint8_t group, esphome::light::LightState &light, float period_ms, bool initial_run) {
+    group &= 0x1F;
+    State &s = this->state_[group];
+    const uint32_t now = esphome::millis();
+    const uint32_t period = period_ms < MIN_PERIOD_MS ? MIN_PERIOD_MS : uint32_t(period_ms);
+    if (initial_run) {
+      s.next = now;
+      s.index = 0;
+      // Couleur de fond à noir : la phase « éteinte » du clignotement est vraiment éteinte.
+      sender().push(single_color_ext(0, 0, 0, T0, T32, T0, 0, group), 1, uint16_t(0x300 + group));
+    }
+    zones().mark_effect(group);
+    if (int32_t(now - s.next) < 0)
+      return;
+    s.next = now + period;
+
+    const auto &v = light.remote_values;
+    const float k = v.get_brightness() * 255.0f;
+    float r, g, b;
+    if (kind == BLINK) {
+      r = v.get_red();
+      g = v.get_green();
+      b = v.get_blue();
+    } else if (kind == BLINK_COLORS) {
+      static constexpr uint8_t P[8][3] = {{255, 0, 0},   {255, 96, 0}, {255, 200, 0}, {0, 255, 0},
+                                          {0, 255, 255}, {0, 0, 255},  {128, 0, 255}, {255, 0, 160}};
+      const auto &c = P[s.index % 8];
+      r = c[0] / 255.0f;
+      g = c[1] / 255.0f;
+      b = c[2] / 255.0f;
+    } else {
+      hue_(uint16_t((s.index * 30) % 360), r, g, b);
+    }
+    s.index++;
+    const uint8_t R = uint8_t(std::lround(r * k)), G = uint8_t(std::lround(g * k)), B = uint8_t(std::lround(b * k));
+
+    Command cmd = (kind == RAINBOW)
+                      // fondu d'une couleur à la suivante, la couleur reste affichée
+                      ? single_color_ext(R, G, B, time_key(period * 4 / 5), T32, T0, 0, group)
+                      // allumé environ la moitié de la période, extinction nette
+                      : single_color_ext(R, G, B, T0, time_key(period / 2), T32, 0, group);
+    sender().push(cmd, 1, zone_tag(group));
+  }
+
+  static constexpr uint32_t MIN_PERIOD_MS = 150;
+
+ protected:
+  struct State {
+    uint32_t next{0};
+    uint32_t index{0};
+  };
+
+  static void hue_(uint16_t h, float &r, float &g, float &b) {
+    const float x = 1.0f - std::fabs(std::fmod(h / 60.0f, 2.0f) - 1.0f);
+    switch (h / 60) {
+      case 0: r = 1; g = x; b = 0; break;
+      case 1: r = x; g = 1; b = 0; break;
+      case 2: r = 0; g = 1; b = x; break;
+      case 3: r = 0; g = x; b = 1; break;
+      case 4: r = x; g = 0; b = 1; break;
+      default: r = 1; g = 0; b = x; break;
+    }
+  }
+
+  State state_[32];
+};
+
+inline Effects &effects() {
+  static Effects e;
+  return e;
 }
 
 // ---- Actions de haut niveau ---------------------------------------------------------------

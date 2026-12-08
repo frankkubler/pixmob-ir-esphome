@@ -1,4 +1,5 @@
-# Une zone = une lumière RGB dans Home Assistant, adressée à un ID de groupe PixMob.
+# Une zone = une lumière RGB dans Home Assistant et sur la page web, adressée à un ID de groupe PixMob,
+# avec ses effets (clignotement, rotation de couleurs) et son réglage de vitesse.
 # Variables : zid (identifiant), zname (nom affiché), zgroup (0 = tous, 1..31 = groupe)
 output:
   - platform: template
@@ -17,6 +18,22 @@ output:
     write_action:
       - lambda: (void) state;
 
+number:
+  - platform: template
+    id: ${zid}_vitesse
+    name: Vitesse ${zname}
+    icon: mdi:speedometer
+    unit_of_measurement: ms
+    min_value: 150
+    max_value: 5000
+    step: 50
+    initial_value: 500
+    optimistic: true
+    restore_value: true
+    mode: slider
+    web_server:
+      sorting_group_id: grp_vitesses
+
 light:
   - platform: rgb
     id: ${zid}
@@ -28,5 +45,20 @@ light:
     gamma_correct: 1.0
     default_transition_length: 0s
     restore_mode: ALWAYS_OFF
+    web_server:
+      sorting_group_id: grp_zones
     on_state:
       - lambda: pixmob::zones().update(${zgroup}, id(${zid}));
+    effects:
+      - lambda:
+          name: Clignotement
+          update_interval: 20ms
+          lambda: pixmob::effects().step(pixmob::Effects::BLINK, ${zgroup}, it, id(${zid}_vitesse).state, initial_run);
+      - lambda:
+          name: Clignotement multicolore
+          update_interval: 20ms
+          lambda: pixmob::effects().step(pixmob::Effects::BLINK_COLORS, ${zgroup}, it, id(${zid}_vitesse).state, initial_run);
+      - lambda:
+          name: Arc-en-ciel
+          update_interval: 20ms
+          lambda: pixmob::effects().step(pixmob::Effects::RAINBOW, ${zgroup}, it, id(${zid}_vitesse).state, initial_run);

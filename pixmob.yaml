@@ -24,6 +24,20 @@ api:
       then:
         - lambda: pixmob::program_group(groupe);
 
+# Page web intégrée : http://<nom-de-l-appareil>.local (ou son adresse IP)
+web_server:
+  version: 3
+  sorting_groups:
+    - id: grp_zones
+      name: Zones
+      sorting_weight: 10
+    - id: grp_vitesses
+      name: Vitesse des effets
+      sorting_weight: 20
+    - id: grp_programmation
+      name: Programmation des bracelets
+      sorting_weight: 30
+
 remote_transmitter:
   id: ir_tx
   pin: ${ir_pin}
@@ -71,6 +85,8 @@ text_sensor:
     name: "Statut"
     icon: mdi:information-outline
     update_interval: never
+    web_server:
+      sorting_group_id: grp_programmation
 
 number:
   - platform: template
@@ -84,10 +100,14 @@ number:
     optimistic: true
     restore_value: true
     mode: box
+    web_server:
+      sorting_group_id: grp_programmation
 
 button:
   - platform: template
     name: "Programmer le groupe"
+    web_server:
+      sorting_group_id: grp_programmation
     icon: mdi:pencil
     on_press:
       - lambda: |-
@@ -96,16 +116,22 @@ button:
             id(statut).publish_state("Groupe " + std::to_string(g) + " programmé : vert puis bleu = OK");
   - platform: template
     name: "Trouver le groupe actuel"
+    web_server:
+      sorting_group_id: grp_programmation
     icon: mdi:magnify
     on_press:
       - script.execute: scan_groupes
   - platform: template
     name: "Tester le firmware"
+    web_server:
+      sorting_group_id: grp_programmation
     icon: mdi:chip
     on_press:
       - script.execute: scan_firmware
   - platform: template
     name: "Groupes d'usine"
+    web_server:
+      sorting_group_id: grp_programmation
     icon: mdi:restore
     on_press:
       - lambda: |-
@@ -113,6 +139,8 @@ button:
           id(statut).publish_state("Groupes remis à 1 (usine)");
   - platform: template
     name: "Tout éteindre"
+    web_server:
+      sorting_group_id: grp_programmation
     icon: mdi:power
     on_press:
       - script.stop: scan_groupes

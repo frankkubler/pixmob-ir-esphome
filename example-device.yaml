@@ -36,3 +36,10 @@ external_components:
 
 packages:
   pixmob: github://TON_COMPTE/pixmob-ir-esphome/pixmob.yaml@main
+
+# EN: optional password for the built-in web page (add web_password to secrets.yaml).
+# FR : mot de passe facultatif pour la page web intégrée (ajouter web_password dans secrets.yaml).
+# web_server:
+#   auth:
+#     username: admin
+#     password: !secret web_password
