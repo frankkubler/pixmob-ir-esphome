@@ -20,21 +20,39 @@ ESPHome récupère le composant et le paquet directement depuis GitHub : rien à
 
 ## Matériel
 
-**Configuration par défaut — Seeed XIAO ESP32-S3 + émetteur Adafruit 5639 (sans soudure)**
+**Configuration par défaut — Seeed XIAO ESP32-S3 + émetteur IR haute puissance Adafruit (sans soudure)**
 
-- Seeed XIAO ESP32-S3, broches soudées
-- Adafruit High Power Infrared LED Emitter (réf. 5639) : deux LED IR, MOSFET intégré
-- un câble STEMMA JST PH 2 mm 3 broches vers prises femelles (réf. 3894)
+| Pièce | Référence | Où l'acheter (exemples) |
+| --- | --- | --- |
+| Adafruit High Power Infrared LED Emitter, STEMMA JST PH 2 mm | Adafruit 5639 | Gotronic (code 38067), Kiwi Electronics, Pimoroni, The Pi Hut |
+| Câble STEMMA JST PH 2 mm 3 broches vers prises femelles, 200 mm | Adafruit 3894 | Kiwi Electronics, Opencircuit |
+| Seeed XIAO ESP32-S3, broches soudées | — | Seeed Studio et ses revendeurs |
+| Alimentation USB-C 5 V, 1 A ou plus | — | — |
 
-| Fil du câble | Broche du XIAO |
-| --- | --- |
-| rouge (V+) | 5V |
-| noir (GND) | GND |
-| blanc (In) | D3 (GPIO4) |
+N'importe quel câble JST PH **2,0 mm** à 3 broches convient aussi (pas XH 2,54 mm, pas SH 1,0 mm). Sur un câble générique, les couleurs ne veulent rien dire : sur le connecteur de la carte, **la broche du milieu est toujours V+** ; la sérigraphie indique laquelle des broches extérieures est GND et laquelle est In.
 
-Le fil In n'arrive que sur la grille du MOSFET (AO3406), sa résistance de rappel vers la masse et la LED témoin : alimenter V+ en 5 V double la puissance IR sans exposer la broche 3,3 V de l'ESP32-S3. Le XIAO doit être alimenté en USB-C. Évite D2 (GPIO3), une broche de démarrage de l'ESP32-S3.
+**Branchement**
 
-Vise le plafond : il renvoie l'IR dans toute la pièce, comme les projecteurs PixMob qui arrosent la salle d'en haut.
+```
+ Adafruit 5639                  Seeed XIAO ESP32-S3
+┌───────────────┐              ┌──────────────────┐
+│ V+  ──────────┼──── rouge ───┤ 5V               │
+│ GND ──────────┼──── noir ────┤ GND              │
+│ In  ──────────┼──── blanc ───┤ D3 (GPIO4)       │
+└───────────────┘              └──────────────────┘
+```
+
+**À propos de la carte** (d'après le schéma publié par Adafruit)
+
+- Deux LED IR 940 nm, **l'une orientée vers le haut et l'autre vers l'avant**, chacune avec sa résistance de 22 Ω, commutées par un MOSFET canal N AO3406. Adafruit annonce plus de 10 m de portée.
+- En 5 V, la carte consomme environ 200 mA par LED (400 mA au total) pendant les impulsions ; en 3,3 V, environ la moitié. Une alimentation USB de 1 A suffit, Wi-Fi du XIAO compris.
+- La broche In n'arrive que sur la grille du MOSFET, une résistance de rappel de 10 kΩ vers la masse et la LED témoin rouge. Rien ne la relie à V+ : alimenter V+ en 5 V double la puissance IR sans exposer la broche 3,3 V de l'ESP32-S3. (Adafruit conseille en général d'alimenter V+ à la tension logique du microcontrôleur ; brancher V+ sur le 3V3 marche aussi, avec moins de portée.)
+- La **LED verte** indique l'alimentation. La **LED rouge** s'allume dès que les LED IR émettent : pratique pour vérifier que l'ESP envoie bien, sans caméra.
+- Un emplacement permet d'ajouter une LED IR 5 mm pour plus de couverture ; celle-là demande une soudure.
+
+**Placement**
+
+Pose la carte à plat, LED du dessus vers le plafond et LED de côté vers la pièce. Le plafond renvoie l'IR partout, comme les projecteurs PixMob qui arrosent la salle d'en haut : les bracelets réagissent quelle que soit leur orientation. Alimente le XIAO en USB-C. Évite D2 (GPIO3), une broche de démarrage de l'ESP32-S3.
 
 **Variante à souder — 4 LED IR et un MOSFET**
 
@@ -54,8 +72,6 @@ condensateur 470–1000 µF entre 5V et GND (près des LED)
 | ESP32 générique | `esp32dev` | `GPIO4` |
 | Seeed XIAO Smart IR Mate | `seeed_xiao_esp32c3` | `GPIO3` |
 | Atom Lite, LED intégrée (courte portée) | `m5stack-atom` | `GPIO12` |
-
-Pour vérifier que la LED émet, regarde-la avec la caméra frontale d'un téléphone : on voit en général un scintillement violet.
 
 ## Installation
 
@@ -134,7 +150,9 @@ script:
 **Le bracelet ne réagit à rien.**
 
 - Vérifie les piles (2 × CR2032).
-- Vérifie que la LED IR émet (caméra du téléphone ; la LED témoin rouge de la carte Adafruit clignote aussi) et qu'elle vise bien le bracelet.
+- LED verte éteinte sur la carte Adafruit : V+ n'est pas alimenté (vérifie le fil rouge et la broche 5V).
+- LED rouge qui ne clignote jamais quand tu allumes une lumière : le signal n'arrive pas à la carte (fil blanc, D3, `ir_pin`).
+- LED rouge qui clignote mais rien ne se passe : vise le plafond avec la LED du dessus, ou rapproche-toi pour tester.
 
 **Je veux connaître la version du firmware.**
 

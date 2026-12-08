@@ -22,21 +22,39 @@ The entities, buttons and action parameters keep their French names in Home Assi
 
 ## Hardware
 
-**Default setup — Seeed XIAO ESP32-S3 + Adafruit 5639 emitter (no soldering)**
+**Default setup — Seeed XIAO ESP32-S3 + Adafruit High Power Infrared LED Emitter (no soldering)**
 
-- Seeed XIAO ESP32-S3 with soldered pin headers
-- Adafruit High Power Infrared LED Emitter (product 5639): two IR LEDs, on-board MOSFET
-- a STEMMA JST PH 2 mm 3-pin to female socket cable (product 3894)
+| Part | Reference | Where to buy (examples) |
+| --- | --- | --- |
+| Adafruit High Power Infrared LED Emitter, STEMMA JST PH 2 mm | Adafruit 5639 | Gotronic (code 38067), Kiwi Electronics, Pimoroni, The Pi Hut |
+| STEMMA JST PH 2 mm 3-pin to female socket cable, 200 mm | Adafruit 3894 | Kiwi Electronics, Opencircuit |
+| Seeed XIAO ESP32-S3, with soldered pin headers | — | Seeed Studio and its resellers |
+| 5 V USB-C power supply, 1 A or more | — | — |
 
-| Cable wire | XIAO pin |
-| --- | --- |
-| red (V+) | 5V |
-| black (GND) | GND |
-| white (In) | D3 (GPIO4) |
+Any JST PH **2.0 mm** 3-pin cable works too (not XH 2.54 mm, not SH 1.0 mm). Wire colours on generic cables mean nothing: on the board's connector the **middle pin is always V+**; the board's silkscreen tells which outer pin is GND and which is In.
 
-The In wire only reaches the MOSFET gate (AO3406), its pull-down resistor to ground and the indicator LED: powering V+ from 5 V doubles the IR output without exposing the ESP32-S3's 3.3 V pin. Power the XIAO through USB-C. Avoid D2 (GPIO3), an ESP32-S3 strapping pin.
+**Wiring**
 
-Aim at the ceiling: it bounces the IR around the whole room, the way PixMob's fixtures flood the venue from above.
+```
+ Adafruit 5639                  Seeed XIAO ESP32-S3
+┌───────────────┐              ┌──────────────────┐
+│ V+  ──────────┼──── red ─────┤ 5V               │
+│ GND ──────────┼──── black ───┤ GND              │
+│ In  ──────────┼──── white ───┤ D3 (GPIO4)       │
+└───────────────┘              └──────────────────┘
+```
+
+**About the board** (from Adafruit's published schematic)
+
+- Two 940 nm IR LEDs, **one facing up and one facing forward**, each with its own 22 Ω resistor, switched by an AO3406 N-channel MOSFET. Adafruit rates the range at more than 10 m.
+- At 5 V the board draws about 200 mA per LED (400 mA in total) while pulsing; at 3.3 V about half. A 1 A USB supply covers it together with the XIAO's Wi-Fi.
+- The In pin only reaches the MOSFET gate, a 10 kΩ pull-down to ground and the red indicator LED. Nothing connects it to V+, so powering V+ from 5 V doubles the IR output without exposing the ESP32-S3's 3.3 V pin. (Adafruit's general advice is to power V+ at the microcontroller's logic voltage; wiring V+ to 3V3 also works, with less range.)
+- The **green LED** shows power. The **red LED** lights whenever the IR LEDs pulse: a handy check that the ESP is transmitting, without a camera.
+- A spot for an extra 5 mm IR LED is available for more coverage; that one needs soldering.
+
+**Placement**
+
+Lay the board flat with the top LED towards the ceiling and the side LED towards the room. The ceiling bounces the IR everywhere, the way PixMob's fixtures flood the venue from above, so wristbands react whatever way they face. Power the XIAO through USB-C. Avoid D2 (GPIO3), an ESP32-S3 strapping pin.
 
 **Soldered alternative — 4 IR LEDs and a MOSFET**
 
@@ -56,8 +74,6 @@ D3 (GPIO4) ──[100Ω]── gate ; 10 kΩ gate → GND ; source → GND
 | Generic ESP32 | `esp32dev` | `GPIO4` |
 | Seeed XIAO Smart IR Mate | `seeed_xiao_esp32c3` | `GPIO3` |
 | Atom Lite, built-in LED (short range) | `m5stack-atom` | `GPIO12` |
-
-To check that the LED is transmitting, look at it through a phone's front camera: it usually shows a purple flicker.
 
 ## Installation
 
@@ -138,7 +154,9 @@ script:
 **The wristband does not react at all.**
 
 - Check the batteries (2 × CR2032).
-- Check that the IR LED is transmitting (phone camera; the red indicator LED on the Adafruit board also blinks) and that it is aimed at the wristband.
+- Green LED off on the Adafruit board: no power on V+ (check the red wire and the 5V pin).
+- Red LED never blinks when you switch a light on: the signal does not reach the board (white wire, D3, `ir_pin`).
+- Red LED blinks but nothing happens: aim the top LED at the ceiling, or move closer to test.
 
 **I want to know the firmware version.**
 
