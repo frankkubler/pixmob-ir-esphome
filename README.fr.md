@@ -83,7 +83,14 @@ condensateur 470–1000 µF entre 5V et GND (près des LED)
 3. Choisis Install. Le premier flash se fait en USB, les suivants en OTA.
 4. Home Assistant détecte l'appareil « PixMob ».
 
-Le dépôt doit être public pour qu'ESPHome le récupère sans identifiants. ESPHome revérifie le composant une fois par jour (`refresh: 1d`) ; pour forcer une mise à jour après un `git push`, utilise *Clean Build Files* avant Install.
+Le dépôt doit être public pour qu'ESPHome le récupère sans identifiants.
+
+**Mises à jour.** `example-device.yaml` utilise `refresh: always` : à chaque validation ou installation, ESPHome récupère le dernier commit de `main`. Après un `git push`, il suffit d'appuyer sur Install. Deux choses à savoir :
+
+- L'appareil ne se met jamais à jour tout seul : un nouveau commit n'arrive sur l'ESP que quand tu appuies sur Install (par le Wi-Fi une fois le premier flash fait).
+- *Clean Build Files* ne rafraîchit pas la copie GitHub ; seul `refresh` le fait. Avec la valeur par défaut d'ESPHome (`refresh: 1d`), un push peut attendre jusqu'à 24 h.
+
+Pour figer une version qui marche, pose un tag (`git tag v1.0.0 && git push --tags`) et remplace `main` par `v1.0.0` aux deux endroits de `example-device.yaml`.
 
 ## Page web
 

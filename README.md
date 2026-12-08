@@ -85,7 +85,14 @@ D3 (GPIO4) ──[100Ω]── gate ; 10 kΩ gate → GND ; source → GND
 3. Choose Install. The first flash goes over USB, later ones over the air.
 4. Home Assistant discovers the "PixMob" device.
 
-The repository must be public for ESPHome to fetch it without credentials. ESPHome re-checks the component once a day (`refresh: 1d`); to force an update after a `git push`, run *Clean Build Files* before Install.
+The repository must be public for ESPHome to fetch it without credentials.
+
+**Updates.** `example-device.yaml` uses `refresh: always`: every time ESPHome validates or installs, it fetches the latest commit of `main`. After a `git push`, just press Install. Two things to know:
+
+- The device never updates on its own: a new commit only reaches it when you press Install (over the air once the first flash is done).
+- *Clean Build Files* does not refresh the GitHub copy; only `refresh` does. With ESPHome's default (`refresh: 1d`), a push can wait up to 24 h.
+
+To freeze a known-good version, tag it (`git tag v1.0.0 && git push --tags`) and replace `main` with `v1.0.0` in both places of `example-device.yaml`.
 
 ## Web page
 

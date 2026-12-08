@@ -29,13 +29,21 @@ wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
 
+# EN: refresh: always = fetch the latest commit of main at every install (a git push is picked up at once).
+#     To freeze a known-good version, replace main with a tag (e.g. v1.0.0) in both places.
+# FR : refresh: always = récupère le dernier commit de main à chaque installation (un git push est pris en compte tout de suite).
+#      Pour figer une version qui marche, remplace main par un tag (ex. v1.0.0) aux deux endroits.
 external_components:
   - source: github://TON_COMPTE/pixmob-ir-esphome@main
     components: [pixmob_ir]
-    refresh: 1d
+    refresh: always
 
 packages:
-  pixmob: github://TON_COMPTE/pixmob-ir-esphome/pixmob.yaml@main
+  pixmob:
+    url: https://github.com/TON_COMPTE/pixmob-ir-esphome
+    ref: main
+    files: [pixmob.yaml]
+    refresh: always
 
 # EN: optional password for the built-in web page (add web_password to secrets.yaml).
 # FR : mot de passe facultatif pour la page web intégrée (ajouter web_password dans secrets.yaml).
